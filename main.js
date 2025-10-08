@@ -62,7 +62,7 @@ ipcMain.handle("guardar-compra", async (event, datos) => {
        - Esto evita inyecciones SQL y mejora la seguridad.
     */
    // Ejecutar la inserción con los datos proporcionados
-    insert.run( //ejecuta la consulta con los valores reales.
+    const result = insert.run( //ejecuta la consulta con los valores reales.
       datos.nombre, //datos que vienen del frontend
       datos.rut, //datos que vienen del frontend
       datos.direccion,
@@ -72,7 +72,7 @@ ipcMain.handle("guardar-compra", async (event, datos) => {
       datos.total,
       datos.facturada ? 1 : 0 //Convierte el booleano en entero (SQLite no tiene tipo booleano nativo).
     );
-    return { ok: true }; //retorna un objeto indicando éxito
+    return { ok: true, id: result.lastInsertRowid }; //retorna un objeto indicando éxito
   } catch (err) {
     console.error("❌ Error al guardar en compras.db:", err.message);
     return { ok: false, error: err.message };
