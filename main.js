@@ -1,23 +1,19 @@
 const { app, BrowserWindow, ipcMain } = require("electron");
-const path = require("path");
-const Database = require("better-sqlite3");
-
-/* 
-- electron: módulo principal para crear la app de escritorio.
+/*require("electron") importa el módulo principal de Electron.
 - app: controla el ciclo de vida de la aplicación.
 - BrowserWindow: crea ventanas con contenido web.
-- ipcMain: canal de comunicación entre procesos (main ↔ renderer).
-- path: para construir rutas seguras y multiplataforma.
-- better-sqlite3: base de datos SQLite rápida y sin promesas.
-*/
+- ipcMain: canal de comunicación entre procesos (main ↔ renderer).*/
+const path = require("path");
+/*- Importa el módulo path de Node.js.
+- Sirve para construir rutas de archivos de forma segura y multiplataforma (Windows/Linux/macOS).*/
+const Database = require("better-sqlite3");
+// better-sqlite3: base de datos SQLite rápida y sin promesas.
 
 // Inicializar bases de datos con rutas seguras
 const dbCompras = new Database(path.join(__dirname, "data/compras.db"));
 const dbVentas = new Database(path.join(__dirname, "data/ventas.db"));
-/*
-- Se crean dos conexiones SQLite: una para compras y otra para ventas.
-- __dirname asegura que la ruta sea relativa al archivo actual.
-*/
+/*- Se crean dos conexiones SQLite: una para compras y otra para ventas.
+  - __dirname asegura que la ruta sea relativa al archivo actual, evitando errores por ubicación.*/
 
 // Crear tabla de compras
 dbCompras.prepare(`
@@ -51,22 +47,32 @@ dbVentas.prepare(`
 
 // Manejador para guardar compras
 ipcMain.handle("guardar-compra", async (event, datos) => {
+  /* - ipcMain.handle define un manejador asíncrono que espera una solicitud desde el frontend.
+     - "guardar-compra"nombre del canal que debe coincidir con el que se usa en el renderer.
+     - event: información del canal (no se usa aquí).
+     - datos: objeto que contiene toda la información de la compra enviada desde el frontend.
+  */
   try {
     const insert = dbCompras.prepare(`
       INSERT INTO compras (nombre, rut, direccion, fecha, fechaIngreso, materiales, total, facturada)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    insert.run(
-      datos.nombre,
-      datos.rut,
+    /* - dbCompras.prepare crea una consulta SQL parametrizada para insertar una compra.
+       - Los signos ? son placeholders que se reemplazan con los valores reales.
+       - Esto evita inyecciones SQL y mejora la seguridad.
+    */
+   // Ejecutar la inserción con los datos proporcionados
+    insert.run( //ejecuta la consulta con los valores reales.
+      datos.nombre, //datos que vienen del frontend
+      datos.rut, //datos que vienen del frontend
       datos.direccion,
       datos.fecha,
-      datos.fechaIngreso || new Date().toISOString(),
-      JSON.stringify(datos.materiales),
+      datos.fechaIngreso || new Date().toISOString(), //si no viene fechaIngreso, usa la fecha actual en formato ISO
+      JSON.stringify(datos.materiales), //convierte el array de materiales a una cadena JSON para almacenarlo en la base de datos
       datos.total,
-      datos.facturada ? 1 : 0
+      datos.facturada ? 1 : 0 //Convierte el booleano en entero (SQLite no tiene tipo booleano nativo).
     );
-    return { ok: true };
+    return { ok: true }; //retorna un objeto indicando éxito
   } catch (err) {
     console.error("❌ Error al guardar en compras.db:", err.message);
     return { ok: false, error: err.message };
@@ -74,12 +80,23 @@ ipcMain.handle("guardar-compra", async (event, datos) => {
 });
 
 ipcMain.handle("guardar-venta", (event, venta) => {
+  /* - ipcMain.handle("guardar-venta"): define un manejador asíncrono que responde a una solicitud desde el frontend.
+     - "guardar-venta": nombre del canal que debe coincidir con el que se usa en el renderer.
+     - event: información del canal (no se usa aquí).
+     - venta: objeto que c
+     
+     
+     ontiene toda la información de la venta enviada desde el frontend.    
+  */
   try {
     const stmt = dbVentas.prepare(`
       INSERT INTO ventas (nombre, rut, direccion, fecha, fechaIngreso, folio, facturada, materiales, total)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-
+    /* - dbVentas.prepare crea una consulta SQL parametrizada para insertar una venta.
+       - Los signos ? son placeholders que se reemplazan con los valores reales.
+       - Esto evita inyecciones SQL y mejora la seguridad.
+    */ 
     const result = stmt.run(
       venta.nombre,
       venta.rut,
@@ -93,10 +110,18 @@ ipcMain.handle("guardar-venta", (event, venta) => {
     );
 
     return { ok: true, id: result.lastInsertRowid };
+    /*  - Si la inserción fue exitosa, se devuelve:
+        - ok: true: confirmación de éxito.
+        - id: el ID autogenerado por SQLite (lastInsertRowid), útil para mostrar en el frontend o vincular.
+    */
   } catch (error) {
     console.error("❌ Error al guardar venta:", error.message);
     return { ok: false, error: error.message };
   }
+  /*- Captura cualquier error durante la inserción.
+    - Imprime el mensaje en consola para depuración.
+    - Devuelve { ok: false, error: ... } al frontend para mostrar el error.
+  */
 });
 
 // Crear ventana principal
